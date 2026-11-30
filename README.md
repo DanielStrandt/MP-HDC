@@ -11,7 +11,7 @@ The current release is **MP-HDC V4.5 Developer Preview**. It is intended for loc
 ## Why MP-HDC
 
 - **CPU-first:** no GPU is required for local CPU inference or binary search.
-- **Compact:** complete embeddings occupy 640 bytes per document.
+- **Compact:** the active retrieval embedding is **256 bytes per document** - six times smaller than a 384-dimensional MiniLM FP32 vector.
 - **Fast retrieval:** exact and progressive binary search are built into the runtime.
 - **Two retrieval modes:** use exact search for full ranking or progressive search with a configurable candidate budget for lower latency.
 - **No transformer attention:** encoding work grows linearly with token count at fixed feature width.
@@ -44,11 +44,24 @@ The MP-HDC CPU runtime was faster than the reported MiniLM ONNX INT8 configurati
 
 Across eight selected STS tasks, V4.5 achieved a mean correlation score of **77.16**. It exceeded both Potion 8M and Potion 32M on all eight tasks, with a reported mean gain of **4.23 points** over Potion 8M and **3.30 points** over Potion 32M. The technical report contains the complete 21-task scorecard and retrieval tables.
 
+### Reported retrieval quality
+
+On the article’s six selected retrieval benchmarks, MP-HDC V4.5 scored above Potion 8M on **five of six** tasks. Its mean nDCG@10 was **37.87**, compared with **37.74** for Potion 8M. nDCG@10 measures how well judged-relevant documents appear near the top of search results; higher is better.
+
+| Retrieval benchmark | MP-HDC V4.5 | Potion 8M | Potion 32M |
+| --- | ---: | ---: | ---: |
+| SciFact | **55.31** | 50.64 | 56.20 |
+| NFCorpus | **26.76** | 24.27 | 27.16 |
+| SCIDOCS | **14.84** | 12.39 | 13.59 |
+| FiQA | **17.38** | 16.62 | 17.98 |
+| Quora | **81.00** | 80.60 | 82.01 |
+| ArguAna | 31.96 | **41.96** | 42.86 |
+
+The result is a compact retrieval model that pairs strong semantic matching with bitwise search. See the technical report for the full scorecard, benchmark protocol, and latency tables.
+
 | Representation | Size per document |
 | --- | ---: |
-| MP-HDC complete embedding: P1-P5 | 640 bytes |
-| MP-HDC active retrieval planes: P1 + P2 | 256 bytes |
-| MP-HDC first-stage progressive code: P1 | 128 bytes |
+| **MP-HDC active retrieval embedding: P1 + P2** | **256 bytes** |
 | MiniLM FP32, 384 dimensions | 1,536 bytes |
 
 ## Quick start
@@ -117,7 +130,7 @@ Progressive search gives applications a configurable latency and ranking budget.
 # Exact search
 exact_hits = index.search("monetary policy", k=10, mode="exact")
 
-# Faster first-stage scan followed by two-plane reranking
+# Faster progressive scan followed by two-plane reranking
 fast_hits = index.search(
     "monetary policy", k=10, mode="progressive", candidates=500
 )

@@ -2,14 +2,14 @@
 
 ## Summary
 
-MP-HDC V4.5 is a compact, attention-free text embedding model for semantic matching and document retrieval on CPUs. It produces five 1,024-bit binary planes per input. A complete representation is 640 bytes; the reported retrieval profile uses two planes, P1 and P2, with weighted Hamming distance.
+MP-HDC V4.5 is a compact, attention-free text embedding model for semantic matching and document retrieval on CPUs. Its active retrieval embedding uses two 1,024-bit planes, P1 and P2, in **256 bytes** with weighted Hamming distance.
 
 MP-HDC is designed for local search where compact indexes, predictable CPU operation, and low query latency matter. The included technical report provides the complete architecture discussion, benchmark tables, and methodology.
 
 ## Intended uses
 
 - Local semantic search over documents, notes, records, and knowledge bases.
-- First-stage retrieval for an application that applies its own downstream reranking or answer generation.
+- Retrieval for an application that applies its own downstream reranking or answer generation.
 - Offline or privacy-conscious applications that benefit from local CPU inference.
 - Research on binary embeddings, hyperdimensional computing, and efficient retrieval.
 
