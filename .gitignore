@@ -21,6 +21,14 @@ wsp_results/
 *.sqlite
 *.sqlite3
 
+# Local experiments and archived build artifacts outside the public package
+wsp_*.py
+encoder_latest.pt
+tokenizer.json
+mp_hdc_model.py
+*.whl
+*.zip
+
 # Editor and operating-system files
 .vscode/
 .idea/
