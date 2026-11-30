@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use MP-HDC, please cite the technical report."
+title: "MP-HDC V4.5: Hyperdimensional Semantic Embeddings"
+version: "4.5"
+date-released: 2026-11-28
+url: "https://github.com/DanielStrandt/MP-HDC"
+authors:
+  - family-names: "Strandt"
+    given-names: "Daniel"
+    email: "daniel.strandt@forginglayers.com"
+license: "CC-BY-NC-ND-4.0"

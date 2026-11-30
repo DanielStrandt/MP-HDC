@@ -1,0 +1,2 @@
+# Store the trained checkpoint in Git LFS rather than the ordinary Git history.
+FINAL/encoder.pt filter=lfs diff=lfs merge=lfs -text
