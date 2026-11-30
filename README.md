@@ -10,7 +10,7 @@ The current release is **MP-HDC V4.5 Developer Preview**. It is intended for loc
 
 ## Why MP-HDC
 
-- **CPU-first:** no GPU is required for native inference or binary search.
+- **CPU-first:** no GPU is required for local CPU inference or binary search.
 - **Compact:** complete embeddings occupy 640 bytes per document.
 - **Fast retrieval:** exact and progressive binary search are built into the runtime.
 - **Two retrieval modes:** use exact search for full ranking or progressive search with a configurable candidate budget for lower latency.
@@ -24,7 +24,7 @@ MP-HDC represents each document with five 1,024-bit planes. Its reported V4.5 re
 
 ## Reported results
 
-The V4.5 technical report measured the final frozen checkpoint on an Intel Core i7-11700 with one configured CPU thread. Its production table reports **0.438 ms** median end-to-end latency and **55.24 nDCG@10** for native exact retrieval on SciFact (5,183 documents). On FiQA (57,638 documents), a 500-candidate progressive profile reports **1.415 ms** median latency and **17.03 nDCG@10**.
+The V4.5 technical report measured the final frozen checkpoint on an Intel Core i7-11700 with one configured CPU thread. Its production table reports **0.438 ms** median end-to-end latency and **55.24 nDCG@10** for exact retrieval on SciFact (5,183 documents). On FiQA (57,638 documents), a 500-candidate progressive profile reports **1.415 ms** median latency and **17.03 nDCG@10**.
 
 See the [technical report](FINAL/MP-HDC_V4.5_Technical_Report_Authored%20%282%29.pdf) for the complete benchmark methodology and scorecards.
 
@@ -32,13 +32,13 @@ See the [technical report](FINAL/MP-HDC_V4.5_Technical_Report_Authored%20%282%29
 
 The table below compares median end-to-end latency from the production benchmark. Timing includes tokenization, encoding, search, and top-10 selection on an Intel Core i7-11700 with one configured CPU thread.
 
-| Corpus | MP-HDC V4.5 native | MiniLM ONNX INT8 | Reported speedup |
+| Corpus | MP-HDC V4.5 | MiniLM ONNX INT8 | Reported speedup |
 | --- | ---: | ---: | ---: |
 | SciFact, 5,183 documents | **0.438 ms** | 3.121 ms | **7.1x** |
 | NFCorpus, 3,633 documents | **0.368 ms** | 1.546 ms | **4.2x** |
 | FiQA, 57,638 documents | **2.164 ms** | 6.296 ms | **2.9x** |
 
-The native MP-HDC runtime was faster than the reported MiniLM ONNX INT8 configuration on all three tested collections. On FiQA, a 500-candidate progressive profile reduced median latency to **1.415 ms** while retaining **17.03 nDCG@10** in the reported evaluation.
+The MP-HDC CPU runtime was faster than the reported MiniLM ONNX INT8 configuration on all three tested collections. On FiQA, a 500-candidate progressive profile reduced median latency to **1.415 ms** while retaining **17.03 nDCG@10** in the reported evaluation.
 
 ### Reported semantic quality
 
@@ -69,13 +69,13 @@ python -m pip install .\wsp_native_source[pt]
 
 ### 2. Convert the released checkpoint once
 
-Download the V4.5 checkpoint and its matching `tokenizer.json` from the project release, then convert the checkpoint to the native runtime format:
+Download the V4.5 checkpoint and its matching `tokenizer.json` from the project release, then convert the checkpoint to the CPU runtime format:
 
 ```powershell
 python -m mp_hdc_inference convert --model .\model\encoder.pt --output .\model\mp_hdc_v45.npz
 ```
 
-Conversion validates native and PyTorch inference on a set of probes. The resulting `.npz` contains the inference tables, configuration, and exact tokenizer, so native search does not require PyTorch.
+Conversion validates CPU-runtime and PyTorch inference on a set of probes. The resulting `.npz` contains the inference tables, configuration, and exact tokenizer, so local search does not require PyTorch.
 
 ### 3. Search documents locally
 
@@ -151,11 +151,11 @@ This division is deliberate. The token-semantic path protects lexical meaning, w
 
 | Path | Purpose |
 | --- | --- |
-| `wsp_native_source/` | Installable native CPU inference runtime and binary index. |
+| `wsp_native_source/` | Installable CPU inference runtime and binary index. |
 | `FINAL/encoder.pt` | Frozen V4.5 PyTorch checkpoint. |
 | `FINAL/tokenizer.json` | Required tokenizer for the checkpoint. |
 | `FINAL/mp_hdc_v45_relational.py` | V4.5 training and distillation source. |
-| `FINAL/mp_hdc_v41_native.py` | Earlier native architecture and training source. |
+| `FINAL/mp_hdc_v41_native.py` | Earlier architecture and training source. |
 | `FINAL/MP-HDC_V4.5_Technical_Report_Authored (2).pdf` | Architecture, benchmarks, methodology, and complete scorecards. |
 
 The checkpoint and tokenizer must stay paired. A tokenizer with the same vocabulary size is not necessarily compatible with the model.
@@ -186,7 +186,7 @@ If you use MP-HDC in research, please cite the technical report. A `CITATION.cff
 
 MP-HDC is a developer preview. Planned repository milestones include:
 
-1. Published release assets for the native model, checkpoint, tokenizer, and checksums.
+1. Published release assets for the CPU runtime, checkpoint, tokenizer, and checksums.
 2. A complete benchmark runner with raw result files.
 3. A browser-based local-search demo.
 4. Python integrations and examples for JSONL and RAG-style retrieval.

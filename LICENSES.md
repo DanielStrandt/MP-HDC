@@ -4,7 +4,7 @@ Copyright 2026 Daniel Strandt. Unless a file states otherwise, the material in t
 
 ## Source code
 
-The MP-HDC source code, including the native inference runtime and the included training-source files, is available under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/).
+The MP-HDC source code, including the CPU inference runtime and the included training-source files, is available under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/).
 
 ## Model artifacts
 

@@ -38,7 +38,7 @@ The frozen checkpoint recorded in the technical report has this SHA-256 value:
 7836d030dd5993a69ad707afeb8e1e5b77ea4ecc495648f770e39d965cefbfc3
 ```
 
-Converted native `.npz` artifacts must be generated from that paired checkpoint and tokenizer. Re-encode a corpus whenever the model weights or retrieval configuration changes.
+Converted `.npz` artifacts must be generated from that paired checkpoint and tokenizer. Re-encode a corpus whenever the model weights or retrieval configuration changes.
 
 ## Evaluation snapshot
 
