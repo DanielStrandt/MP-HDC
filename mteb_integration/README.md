@@ -59,9 +59,16 @@ python mteb_integration\\verify_profile.py .\\model\\mp_hdc_v45.npz
 
 ## Official MTEB handoff
 
+The draft branch now publishes the converted artifact at
+`model_eval/mp_hdc_v45.npz`. The artifact was added in commit
+`0c45370` and has SHA-256
+`0d7ea5ed61e1fe1c31f6d51f3e4f1597f3cb2bd9cda0aeb8bfcd02f4677e8f2f`.
+Use the full commit SHA as the immutable revision when preparing the MTEB
+registry entry; do not use the mutable branch name.
+
 The eventual MTEB model implementation should:
 
-1. Resolve an immutable public model revision to a local `.npz` artifact.
+1. Resolve the immutable public commit to `model_eval/mp_hdc_v45.npz`.
 2. Construct `MPHDCEEncoder(model_name, revision, model_path=...)`.
 3. Register a `ModelMeta` entry in the MTEB repository.
 4. Run `mteb mock-run` and a small smoke benchmark.
