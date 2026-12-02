@@ -109,6 +109,12 @@ for hit in hits:
     print(hit)
 ```
 
+## Official MTEB integration
+
+The `mteb_integration/` directory contains the reference adapter and artifact contract for an official MTEB submission. It freezes the deployed active profile to `weights=(1,2,0,0,0)` and exposes the cosine-equivalent 3,072-dimensional representation `[P1, P2, P2]`. Run its dependency-free contract tests before starting an official benchmark; the model implementation and result submissions still require review in the MTEB repositories.
+
+See [the MTEB integration guide](mteb_integration/README.md) for the handoff workflow.
+
 ## Retrieval modes
 
 MP-HDC produces five binary planes. The V4.5 retrieval profile scores P1 and P2 using this fixed distance:
