@@ -42,6 +42,7 @@ def build_model_meta(
         framework=["NumPy"],
         use_instructions=False,
         public_training_code="https://github.com/DanielStrandt/MP-HDC",
+        public_training_data="https://github.com/DanielStrandt/MP-HDC",
         training_datasets=set(training_datasets),
         output_dtypes=[OutputDType.FLOAT32],
     )
