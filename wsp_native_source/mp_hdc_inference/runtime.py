@@ -58,13 +58,19 @@ def require_codes(codes, cells, *, vector=False):
 
 
 def weighted_float(codes, weights=DEFAULT_WEIGHTS, cells=1024):
-    """Unit-length bipolar float vectors, cosine equivalent to weighted Hamming."""
+    """Unit-length bipolar float vectors, cosine equivalent to weighted Hamming.
+
+    Each active plane is repeated ``w`` times. Repetition is required for the
+    dot product to equal integer weighted Hamming; merely rescaling one copy
+    of a plane changes the geometry and is not equivalent.
+    """
     codes=require_codes(codes,cells); weights=validate_weights(weights); width=cells//8
     pieces=[]
     for i,w in enumerate(weights):
         if w:
             b=np.unpackbits(codes[:,i*width:(i+1)*width],axis=1,bitorder='little').astype(np.float32)
-            pieces.append((2*b-1)*np.float32(math.sqrt(w/(cells*sum(weights)))))
+            signed=(2*b-1)*np.float32(math.sqrt(1/(cells*sum(weights))))
+            pieces.extend([signed]*w)
     return np.ascontiguousarray(np.concatenate(pieces,axis=1))
 
 
@@ -326,4 +332,5 @@ class HDCEncoder:
         return {'config':asdict(self.cfg),'source_metadata':self.metadata.copy(),'fingerprint':self.fingerprint,
                 'query_len':self.query_len,'passage_len':self.passage_len,'weights':list(self.weights),
                 'packed_bytes':self.cfg.code_bytes,'active_bytes':self.cfg.cells//8*sum(w>0 for w in self.weights),
-                'dense_dimensions':self.cfg.cells*sum(w>0 for w in self.weights),'native_arrays_bytes':self.native.storage_bytes}
+                'dense_dimensions':self.cfg.cells*sum(self.weights),'native_arrays_bytes':self.native.storage_bytes}
+
