@@ -73,3 +73,7 @@ The eventual MTEB model implementation should:
 The model implementation belongs in MTEB's model registry; this repository
 contains the reference adapter and artifact-validation contract.
 
+`model_meta.py` is a deliberately parameterized template for that registry
+entry. Fill in the immutable artifact revision, public reference, measured
+memory usage, and complete training-dataset list only after the release review.
+
