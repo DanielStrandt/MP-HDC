@@ -12,6 +12,7 @@ dimensions. Cosine similarity is therefore monotonic with the deployed score.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -109,6 +110,14 @@ class MPHDCEEncoder:
         self.revision = revision
         self.batch_size = int(batch_size)
         self.encoder = HDCEncoder.load(artifact, weights=ACTIVE_WEIGHTS)
+        # MTEB's direct ``mock_run`` API expects a loaded encoder to expose
+        # these two metadata fields. The official registry loader will attach
+        # the complete ModelMeta object when it constructs the model.
+        self.mteb_model_meta = SimpleNamespace(
+            name=model_name,
+            revision=revision,
+            modalities=["text"],
+        )
 
         if self.encoder.cfg.cells != ACTIVE_CELLS:
             raise ValueError("Expected the released 1,024-cell MP-HDC configuration")
@@ -154,4 +163,24 @@ class MPHDCEEncoder:
 
     def encode_corpus(self, inputs: Any, **kwargs: Any) -> np.ndarray:
         return self.encode(inputs, prompt_type="document", **kwargs)
+
+    def similarity(
+        self,
+        embeddings1: np.ndarray,
+        embeddings2: np.ndarray,
+    ) -> np.ndarray:
+        """Cosine similarity for already unit-normalized adapter outputs."""
+        return np.asarray(embeddings1) @ np.asarray(embeddings2).T
+
+    def similarity_pairwise(
+        self,
+        embeddings1: np.ndarray,
+        embeddings2: np.ndarray,
+    ) -> np.ndarray:
+        """Pairwise cosine similarity for corresponding rows."""
+        a = np.asarray(embeddings1)
+        b = np.asarray(embeddings2)
+        if a.shape != b.shape:
+            raise ValueError("pairwise similarity requires matching shapes")
+        return np.sum(a * b, axis=-1)
 
