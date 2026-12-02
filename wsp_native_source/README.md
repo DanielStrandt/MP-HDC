@@ -96,7 +96,7 @@ print(encoder.compare('How does inflation affect interest rates?',
                       ['Central bank monetary policy', 'Dog training']))
 # Dense vectors for interoperability with cosine-based frameworks:
 v = encoder.encode(['Central bank monetary policy', 'Dog training'])
-print(v.shape)  # (2, 2048) at the default two-plane weights
+print(v.shape)  # (2, 3072) at the default weighted profile
 ```
 
 Inputs can be a string, list of strings, or dictionaries with `title` and `text`. Outputs are always batched NumPy arrays, including one text and empty batches. `role='query'` uses the checkpoint's query limit; document/general/passage roles use its passage limit. No added special tokens; the original 16,000 character cap and truncate-before-UNK-removal policy are preserved. Title+text concatenation matches the public benchmark. `encode_logits` exposes continuous logits for diagnostics, not the benchmarked binary representation. `weights=(1,2,0,0,0)` is default; explicitly set `(1,1,1,1,1)` to include all five planes. Do not choose weights on public test results.
@@ -136,7 +136,7 @@ python -m mp_hdc_inference search --model hdc_460k.npz --index my_corpus.npz --q
 
 - Five plane-major contiguous blocks, 1,024 bits per plane at the original configuration, little bit order within each byte. `logit >= 0` maps to bit 1. Each plane is 128 bytes; the complete code is 640 bytes.
 - P2 = lexical projection. P1/P3/P4/P5 = contextual projection with fixed role vectors, adjacent and skip binding. Original checkpoints may contain an unfurled P1 anchor residual.
-- Default weighted distance: `d = Hamming(P1q,P1d) + 2*Hamming(P2q,P2d)`. Score = `1 - 2*d/3072` (range [-1,1]); it is not a probability. Weighted dense embeddings are unit vectors with each active bit scaled by `sqrt(w/(cells*sum(w)))` so dot products equal the same score up to floating-point rounding.
+- Default weighted distance: `d = Hamming(P1q,P1d) + 2*Hamming(P2q,P2d)`. Score = `1 - 2*d/3072` (range [-1,1]); it is not a probability. Weighted dense embeddings repeat each active plane `w` times and scale every signed bit by `sqrt(1/(cells*sum(w)))`, so ordinary cosine/dot products equal the same score up to floating-point rounding.
 - Exact NumPy search scans packed codes. Exact FAISS search repeats P2 twice in a 384-byte-per-document internal search code. Progressive FAISS scans 128-byte P1 and reranks the candidate rows against their full codes. Both paths keep all original codes in memory. Index bytes reported exclude ID/metadata/allocation overhead. No claim of a physically 256-byte-only index or two-plane-only inference kernel.
 - Progressive search can miss exact top results; defaults to 1000 candidates, never fewer than k. Exact NumPy ties resolve by corpus row. FAISS may choose different rows at a tied boundary. Never interpret candidate recovery as relevance recall.
 - Native lookup quantization is fixed scale 64, rounded and clamped to [-127,127]. The artifact precomputes two int8 token lookup tables; it is not an all-integer network (pooled projections and normalization remain FP32). All original planes are computed.
@@ -155,3 +155,4 @@ The tests exercise synthetic checkpoint loading, native/eager parity, folded and
 Use `python -m mp_hdc_inference latency --model hdc_460k.npz --text "some realistic query" --repeats 300` for a warm encoding-only measurement, not a substitute for the public test suite. The standalone benchmark module remains separate; it accepts exported PT files, not this new NPZ format.
 
 The original weights are subject to their training-data/model licenses (including research-restricted sources noted in the training logs). Packaging does not resolve those restrictions. No new license for the original trained model is asserted here.
+
