@@ -12,6 +12,8 @@ dimensions. Cosine similarity is therefore monotonic with the deployed score.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 from typing import Any
 
@@ -90,6 +92,8 @@ class MPHDCEEncoder:
         model_path: str | None = None,
         weights: tuple[int, int, int, int, int] = ACTIVE_WEIGHTS,
         batch_size: int = 128,
+        memmap_dir: str | None = None,
+        memmap_threshold: int = 100_000,
         device: str = "cpu",
         **_: Any,
     ) -> None:
@@ -109,6 +113,11 @@ class MPHDCEEncoder:
         self.model_name = model_name
         self.revision = revision
         self.batch_size = int(batch_size)
+        if memmap_threshold < 1:
+            raise ValueError("memmap_threshold must be positive")
+        self.memmap_threshold = int(memmap_threshold)
+        self.memmap_dir = Path(memmap_dir) if memmap_dir else None
+        self._memmap_paths: list[Path] = []
         self.encoder = HDCEncoder.load(artifact, weights=ACTIVE_WEIGHTS)
         # MTEB's direct ``mock_run`` API expects a loaded encoder to expose
         # these two metadata fields. The official registry loader will attach
@@ -140,22 +149,67 @@ class MPHDCEEncoder:
         **kwargs: Any,
     ) -> np.ndarray:
         del task_metadata, hf_split, hf_subset
-        texts = flatten_mteb_inputs(inputs)
         role = role_for_prompt(prompt_type)
         batch_size = int(kwargs.get("batch_size", self.batch_size))
-        result = self.encoder.encode(
-            texts,
-            role=role,
-            batch_size=batch_size,
-            weights=ACTIVE_WEIGHTS,
-        )
-        result = np.asarray(result, dtype=np.float32)
+
+        # MTEB retrieval tasks can pass millions of examples in one DataLoader.
+        # Keep those batches streaming and write vectors to a file-backed array;
+        # returning an ndarray-compatible memmap preserves values and dtype.
+        dataset = getattr(inputs, "dataset", None)
+        if dataset is None or not hasattr(inputs, "__iter__"):
+            texts = flatten_mteb_inputs(inputs)
+            result = self.encoder.encode(
+                texts, role=role, batch_size=batch_size, weights=ACTIVE_WEIGHTS
+            )
+            result = np.asarray(result, dtype=np.float32)
+        else:
+            expected_rows = len(dataset)
+            if expected_rows < self.memmap_threshold:
+                texts = flatten_mteb_inputs(inputs)
+                result = self.encoder.encode(
+                    texts, role=role, batch_size=batch_size, weights=ACTIVE_WEIGHTS
+                )
+                result = np.asarray(result, dtype=np.float32)
+            else:
+                directory = self.memmap_dir
+                if directory is None:
+                    directory = Path(tempfile.gettempdir()) / "mp_hdc_mteb"
+                directory.mkdir(parents=True, exist_ok=True)
+                fd, raw_path = tempfile.mkstemp(prefix="embeddings_", suffix=".f32", dir=directory)
+                import os
+
+                os.close(fd)
+                path = Path(raw_path)
+                self._memmap_paths.append(path)
+                result = np.memmap(path, mode="w+", dtype=np.float32, shape=(expected_rows, ACTIVE_DIM))
+                offset = 0
+                for batch in inputs:
+                    texts = _text_items(batch)
+                    if not texts:
+                        continue
+                    vectors = self.encoder.encode(
+                        texts,
+                        role=role,
+                        batch_size=batch_size,
+                        weights=ACTIVE_WEIGHTS,
+                    )
+                    vectors = np.asarray(vectors, dtype=np.float32)
+                    end = offset + len(vectors)
+                    if end > expected_rows:
+                        raise RuntimeError("MTEB DataLoader yielded more rows than its dataset length")
+                    result[offset:end] = vectors
+                    offset = end
+                if offset != expected_rows:
+                    raise RuntimeError(f"MTEB DataLoader yielded {offset} rows; expected {expected_rows}")
+                result.flush()
         if result.ndim != 2 or result.shape[1] != ACTIVE_DIM:
             raise RuntimeError(
                 f"Expected shape (n, {ACTIVE_DIM}), got {result.shape}"
             )
         if not np.isfinite(result).all():
             raise RuntimeError("MP-HDC produced non-finite embeddings")
+        if isinstance(result, np.memmap):
+            return result
         return np.ascontiguousarray(result)
 
     def encode_queries(self, inputs: Any, **kwargs: Any) -> np.ndarray:
