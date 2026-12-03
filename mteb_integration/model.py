@@ -12,10 +12,14 @@ dimensions. Cosine similarity is therefore monotonic with the deployed score.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+import hashlib
+import os
 from pathlib import Path
+import shutil
 import tempfile
 from types import SimpleNamespace
 from typing import Any
+from urllib.request import Request, urlopen
 
 import numpy as np
 
@@ -23,6 +27,62 @@ ACTIVE_WEIGHTS = (1, 2, 0, 0, 0)
 ACTIVE_CELLS = 1024
 ACTIVE_DIM = ACTIVE_CELLS * sum(ACTIVE_WEIGHTS)
 MODEL_MAX_TOKENS = 192
+ARTIFACT_RELATIVE_PATH = "model_eval/mp_hdc_v45.npz"
+ARTIFACT_SHA256 = "0d7ea5ed61e1fe1c31f6d51f3e4f1597f3cb2bd9cda0aeb8bfcd02f4677e8f2f"
+
+
+def resolve_public_artifact(
+    model_name: str,
+    revision: str,
+    *,
+    cache_dir: str | Path | None = None,
+) -> Path:
+    """Fetch the frozen artifact from its immutable public GitHub revision."""
+    owner_repo = model_name.strip("/").split("/")
+    if len(owner_repo) != 2 or not all(owner_repo):
+        raise ValueError("model_name must be the public GitHub owner/repository")
+    if len(revision) != 40 or any(char not in "0123456789abcdefABCDEF" for char in revision):
+        raise ValueError("revision must be a full immutable 40-character commit SHA")
+
+    cache_root = Path(
+        cache_dir
+        or os.environ.get("MP_HDC_CACHE_DIR")
+        or (Path.home() / ".cache" / "mp-hdc")
+    )
+    artifact_path = cache_root / owner_repo[0] / owner_repo[1] / revision / "mp_hdc_v45.npz"
+
+    def matches_checksum(path: Path) -> bool:
+        digest = hashlib.sha256()
+        with path.open("rb") as source:
+            while chunk := source.read(1024 * 1024):
+                digest.update(chunk)
+        return digest.hexdigest() == ARTIFACT_SHA256
+
+    if artifact_path.is_file() and matches_checksum(artifact_path):
+        return artifact_path
+
+    artifact_path.parent.mkdir(parents=True, exist_ok=True)
+    url = (
+        f"https://raw.githubusercontent.com/{owner_repo[0]}/{owner_repo[1]}/"
+        f"{revision}/{ARTIFACT_RELATIVE_PATH}"
+    )
+    fd, temporary_name = tempfile.mkstemp(
+        prefix="mp_hdc_v45_", suffix=".npz", dir=artifact_path.parent
+    )
+    temporary_path = Path(temporary_name)
+    try:
+        with os.fdopen(fd, "wb") as target:
+            request = Request(url, headers={"User-Agent": "mp-hdc-mteb-adapter"})
+            with urlopen(request, timeout=120) as response:
+                shutil.copyfileobj(response, target)
+        if not matches_checksum(temporary_path):
+            raise ValueError(
+                "Downloaded MP-HDC artifact does not match the pinned SHA-256"
+            )
+        os.replace(temporary_path, artifact_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+    return artifact_path
 
 
 def role_for_prompt(prompt_type: Any) -> str:
@@ -109,7 +169,11 @@ class MPHDCEEncoder:
 
         from mp_hdc_inference import HDCEncoder
 
-        artifact = model_path or model_name
+        artifact = (
+            Path(model_path)
+            if model_path is not None
+            else resolve_public_artifact(model_name, revision)
+        )
         self.model_name = model_name
         self.revision = revision
         self.batch_size = int(batch_size)
