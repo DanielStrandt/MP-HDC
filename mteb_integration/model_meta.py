@@ -1,54 +1,62 @@
-"""Template for the MP-HDC entry proposed to the MTEB model registry.
+"""Concrete candidate metadata for the MTEB model-registry change.
 
-Copy this function into the MTEB repository only after the model artifact has
-an immutable public revision and the license has been confirmed with MTEB
-maintainers. The required values are arguments on purpose: do not submit
-placeholders or a mutable branch name.
+The model and paper references are immutable GitHub revisions. Training-data
+provenance remains unknown until the original training records are audited;
+``None`` avoids asserting that the model has no MTEB training overlap.
 """
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from .model import MPHDCEEncoder
 
+MODEL_NAME = "DanielStrandt/MP-HDC"
+ARTIFACT_REVISION = "b9cee4a0d74f83a3c75e81887d6a2819d924db87"
+PAPER_REVISION = "666738f9bc51c17c362f470348868c0cee291c22"
+PAPER_URL = (
+    "https://github.com/DanielStrandt/MP-HDC/blob/"
+    f"{PAPER_REVISION}/FINAL/MP-HDC_V4.5_Technical_Report_Authored%20%282%29.pdf"
+)
+TRAINING_CODE_URL = (
+    "https://github.com/DanielStrandt/MP-HDC/blob/"
+    f"{PAPER_REVISION}/FINAL/mp_hdc_v45_relational.py"
+)
+CITATION = f"""@misc{{strandt2026mphdc,
+  title = {{MP-HDC V4.5: Hyperdimensional Semantic Embeddings}},
+  author = {{Strandt, Daniel}},
+  year = {{2026}},
+  url = {{{PAPER_URL}}}
+}}"""
 
-def build_model_meta(
-    *,
-    name: str,
-    revision: str,
-    reference: str,
-    memory_usage_mb: int,
-    training_datasets: Iterable[str] | None = None,
-):
-    """Build the final ``ModelMeta`` object inside an MTEB checkout."""
+
+def build_model_meta(*, training_datasets: Iterable[str] | None = None):
+    """Build the candidate ``ModelMeta`` using the published immutable artifact."""
     from mteb.models import ModelMeta
     from mteb.types import OutputDType
 
     return ModelMeta(
-        name=name,
+        name=MODEL_NAME,
         loader=MPHDCEEncoder,
         languages=["eng-Latn"],
         open_weights=True,
-        revision=revision,
+        revision=ARTIFACT_REVISION,
         release_date="2026-12-02",
         n_parameters=15_023_616,
-        memory_usage_mb=memory_usage_mb,
+        memory_usage_mb=60,
         embed_dim=3072,
         license="cc-by-nc-nd-4.0",
         max_tokens=192,
-        reference=reference,
+        reference=PAPER_URL,
         similarity_fn_name="cosine",
         framework=["NumPy"],
         use_instructions=False,
-        public_training_code="https://github.com/DanielStrandt/MP-HDC",
-        # The repository contains training code, not a frozen public copy of
-        # every source dataset. Keep this unset until an auditable data release
-        # is available; do not point this field at the code repository.
+        public_training_code=TRAINING_CODE_URL,
         public_training_data=None,
-        # None means provenance is not audited; an empty set asserts no overlap.
+        # None is unknown provenance; an empty set would assert no overlap.
         training_datasets=(
             None if training_datasets is None else set(training_datasets)
         ),
+        citation=CITATION,
         output_dtypes=[OutputDType.FLOAT32],
     )
