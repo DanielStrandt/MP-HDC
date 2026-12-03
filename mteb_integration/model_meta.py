@@ -42,8 +42,10 @@ def build_model_meta(
         framework=["NumPy"],
         use_instructions=False,
         public_training_code="https://github.com/DanielStrandt/MP-HDC",
-        public_training_data="https://github.com/DanielStrandt/MP-HDC",
+        # The repository contains training code, not a frozen public copy of
+        # every source dataset. Keep this unset until an auditable data release
+        # is available; do not point this field at the code repository.
+        public_training_data=None,
         training_datasets=set(training_datasets),
         output_dtypes=[OutputDType.FLOAT32],
     )
-
