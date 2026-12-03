@@ -59,23 +59,27 @@ python mteb_integration\\verify_profile.py .\\model\\mp_hdc_v45.npz
 
 ## Official MTEB handoff
 
-The draft branch now publishes the converted artifact at
-`model_eval/mp_hdc_v45.npz`. The artifact was added in commit
-`0c45370` and has SHA-256
-`0d7ea5ed61e1fe1c31f6d51f3e4f1597f3cb2bd9cda0aeb8bfcd02f4677e8f2f`.
-Use the full commit SHA as the immutable revision when preparing the MTEB
-registry entry; do not use the mutable branch name.
+The adapter resolves the public GitHub artifact when `model_path` is omitted.
+It downloads `model_eval/mp_hdc_v45.npz` from the pinned commit, verifies its
+SHA-256, and stores it in the local MP-HDC cache. A caller can still pass
+`model_path` when evaluating a local copy.
 
-The eventual MTEB model implementation should:
+Use these registry values for the artifact release:
 
-1. Resolve the immutable public commit to `model_eval/mp_hdc_v45.npz`.
-2. Construct `MPHDCEEncoder(model_name, revision, model_path=...)`.
-3. Register a `ModelMeta` entry in the MTEB repository.
-4. Run `mteb mock-run` and a small smoke benchmark.
-5. Run the current compatible English benchmark.
-6. Preserve `run_settings.jsonl`, predictions, hashes, and the exact result
+- model name: `DanielStrandt/MP-HDC`
+- immutable artifact revision: `b9cee4a0d74f83a3c75e81887d6a2819d924db87`
+- artifact path: `model_eval/mp_hdc_v45.npz`
+- artifact SHA-256: `0d7ea5ed61e1fe1c31f6d51f3e4f1597f3cb2bd9cda0aeb8bfcd02f4677e8f2f`
+
+The registry entry should then:
+
+1. Construct `MPHDCEEncoder(model_name, revision)`; no mutable branch name is used.
+2. Register a `ModelMeta` entry in the MTEB repository.
+3. Run `mteb mock-run` and a small smoke benchmark.
+4. Run the current compatible English benchmark.
+5. Preserve `run_settings.jsonl`, predictions, hashes, and the exact result
    revision.
-7. Submit the model implementation PR before the results PR.
+6. Submit the model implementation PR before the results PR.
 
 The model implementation belongs in MTEB's model registry; this repository
 contains the reference adapter and artifact-validation contract.
