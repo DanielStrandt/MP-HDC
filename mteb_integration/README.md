@@ -71,6 +71,14 @@ Use these registry values for the artifact release:
 - artifact path: `model_eval/mp_hdc_v45.npz`
 - artifact SHA-256: `0d7ea5ed61e1fe1c31f6d51f3e4f1597f3cb2bd9cda0aeb8bfcd02f4677e8f2f`
 
+The candidate `ModelMeta` in `model_meta.py` pins the model artifact, report,
+citation, training-code source, and 60 MB FP32 parameter-based memory estimate.
+It sets `training_datasets=None` and `public_training_data=None` until the
+source data and MTEB contamination mapping are audited; an empty dataset set
+would incorrectly claim no MTEB overlap. The model artifact license remains
+`cc-by-nc-nd-4.0`. MTEB 2.27.33 reports that license as non-open, and its
+noncommercial/no-derivatives terms remain in force.
+
 The registry entry should then:
 
 1. Construct `MPHDCEEncoder(model_name, revision)`; no mutable branch name is used.
@@ -83,8 +91,3 @@ The registry entry should then:
 
 The model implementation belongs in MTEB's model registry; this repository
 contains the reference adapter and artifact-validation contract.
-
-`model_meta.py` is a deliberately parameterized template for that registry
-entry. Fill in the immutable artifact revision, public reference, measured
-memory usage, and complete training-dataset list only after the release review.
-
