@@ -11,11 +11,21 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from io import BytesIO
 from unittest.mock import patch
+import hashlib
 
 import numpy as np
 
-from model import ACTIVE_DIM, ACTIVE_WEIGHTS, MPHDCEEncoder, flatten_mteb_inputs, role_for_prompt
+import model as model_module
+from model import (
+    ACTIVE_DIM,
+    ACTIVE_WEIGHTS,
+    MPHDCEEncoder,
+    flatten_mteb_inputs,
+    resolve_public_artifact,
+    role_for_prompt,
+)
 
 
 class AdapterContractTests(unittest.TestCase):
@@ -87,6 +97,27 @@ class AdapterContractTests(unittest.TestCase):
                 np.testing.assert_array_equal(actual, expected)
             finally:
                 actual._mmap.close()
+
+    def test_public_artifact_download_is_revision_pinned_and_hash_checked(self) -> None:
+        payload = b"fixture artifact bytes"
+        expected_hash = hashlib.sha256(payload).hexdigest()
+        revision = "a" * 40
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(model_module, "ARTIFACT_SHA256", expected_hash),
+            patch.object(model_module, "urlopen", return_value=BytesIO(payload)) as open_url,
+        ):
+            artifact = resolve_public_artifact(
+                "DanielStrandt/MP-HDC", revision, cache_dir=temporary
+            )
+            self.assertEqual(artifact.read_bytes(), payload)
+            self.assertEqual(artifact.parent.name, revision)
+            resolve_public_artifact("DanielStrandt/MP-HDC", revision, cache_dir=temporary)
+            open_url.assert_called_once()
+
+    def test_public_artifact_rejects_mutable_revision(self) -> None:
+        with self.assertRaisesRegex(ValueError, "full immutable"):
+            resolve_public_artifact("DanielStrandt/MP-HDC", "main", cache_dir=".")
 
 
 if __name__ == "__main__":
