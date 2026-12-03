@@ -19,7 +19,7 @@ def build_model_meta(
     revision: str,
     reference: str,
     memory_usage_mb: int,
-    training_datasets: Iterable[str],
+    training_datasets: Iterable[str] | None = None,
 ):
     """Build the final ``ModelMeta`` object inside an MTEB checkout."""
     from mteb.models import ModelMeta
@@ -46,6 +46,9 @@ def build_model_meta(
         # every source dataset. Keep this unset until an auditable data release
         # is available; do not point this field at the code repository.
         public_training_data=None,
-        training_datasets=set(training_datasets),
+        # None means provenance is not audited; an empty set asserts no overlap.
+        training_datasets=(
+            None if training_datasets is None else set(training_datasets)
+        ),
         output_dtypes=[OutputDType.FLOAT32],
     )
