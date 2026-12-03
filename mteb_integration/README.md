@@ -33,7 +33,7 @@ or preprocessing after inspecting MTEB test results.
 From the repository root:
 
 ```powershell
-python -m pip install .\\wsp_native_source
+python -m pip install .\wsp_native_source
 ```
 
 Run the dependency-free adapter contract tests:
@@ -46,15 +46,15 @@ Convert the released checkpoint to the native format first:
 
 ```powershell
 python -m mp_hdc_inference convert `
-  --model .\\FINAL\\encoder.pt `
-  --tokenizer .\\FINAL\\tokenizer.json `
-  --output .\\model\\mp_hdc_v45.npz
+  --model .\FINAL\encoder.pt `
+  --tokenizer .\FINAL\tokenizer.json `
+  --output .\model\mp_hdc_v45.npz
 ```
 
 Validate the artifact:
 
 ```powershell
-python mteb_integration\\verify_profile.py .\\model\\mp_hdc_v45.npz
+python mteb_integration\verify_profile.py .\model\mp_hdc_v45.npz
 ```
 
 ## Official MTEB handoff
@@ -78,6 +78,21 @@ source data and MTEB contamination mapping are audited; an empty dataset set
 would incorrectly claim no MTEB overlap. The model artifact license remains
 `cc-by-nc-nd-4.0`. MTEB 2.27.33 reports that license as non-open, and its
 noncommercial/no-derivatives terms remain in force.
+
+The MTEB registry PR must also add the model's optional dependency group to
+MTEB's `pyproject.toml`, because the loader imports the public
+`mp-hdc-inference` runtime at model initialization:
+
+```toml
+[project.optional-dependencies]
+mp-hdc = [
+  "mp-hdc-inference @ git+https://github.com/DanielStrandt/MP-HDC.git@666738f9bc51c17c362f470348868c0cee291c22#subdirectory=wsp_native_source",
+]
+```
+
+The candidate metadata declares `extra_requirements_groups=["mp-hdc"]` so
+MTEB's documented optional-dependency installation path can load the adapter
+in a clean environment.
 
 The registry entry should then:
 
