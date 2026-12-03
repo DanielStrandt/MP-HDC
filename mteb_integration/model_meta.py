@@ -59,4 +59,5 @@ def build_model_meta(*, training_datasets: Iterable[str] | None = None):
         ),
         citation=CITATION,
         output_dtypes=[OutputDType.FLOAT32],
+        extra_requirements_groups=["mp-hdc"],
     )
