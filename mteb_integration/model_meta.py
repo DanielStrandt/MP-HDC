@@ -1,8 +1,7 @@
 """Concrete candidate metadata for the MTEB model-registry change.
 
-The model and paper references are immutable GitHub revisions. Training-data
-provenance remains unknown until the original training records are audited;
-``None`` avoids asserting that the model has no MTEB training overlap.
+Training provenance fields remain unset because that information is not being
+provided in this submission.
 """
 
 from __future__ import annotations
@@ -18,10 +17,6 @@ PAPER_URL = (
     "https://github.com/DanielStrandt/MP-HDC/blob/"
     f"{PAPER_REVISION}/FINAL/MP-HDC_V4.5_Technical_Report_Authored%20%282%29.pdf"
 )
-TRAINING_CODE_URL = (
-    "https://github.com/DanielStrandt/MP-HDC/blob/"
-    f"{PAPER_REVISION}/FINAL/mp_hdc_v45_relational.py"
-)
 CITATION = f"""@misc{{strandt2026mphdc,
   title = {{MP-HDC V4.5: Hyperdimensional Semantic Embeddings}},
   author = {{Strandt, Daniel}},
@@ -31,7 +26,7 @@ CITATION = f"""@misc{{strandt2026mphdc,
 
 
 def build_model_meta(*, training_datasets: Iterable[str] | None = None):
-    """Build the candidate ``ModelMeta`` using the published immutable artifact."""
+    """Build the candidate ModelMeta using the published immutable artifact."""
     from mteb.models import ModelMeta
     from mteb.types import OutputDType
 
@@ -51,9 +46,8 @@ def build_model_meta(*, training_datasets: Iterable[str] | None = None):
         similarity_fn_name="cosine",
         framework=["NumPy"],
         use_instructions=False,
-        public_training_code=TRAINING_CODE_URL,
+        public_training_code=None,
         public_training_data=None,
-        # None is unknown provenance; an empty set would assert no overlap.
         training_datasets=(
             None if training_datasets is None else set(training_datasets)
         ),
