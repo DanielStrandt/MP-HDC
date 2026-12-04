@@ -4,14 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mp-hdc-inference"
-version = "0.1.0"
-description = "Standalone CPU inference and binary search for existing MP-HDC checkpoints"
+version = "0.2.0"
+description = "MP-HDC inference runtime and P1/P2 MTEB adapter"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24,<3", "tokenizers>=0.20,<1", "threadpoolctl>=3.1"]
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE"]
 
 [project.optional-dependencies]
 pt = ["torch>=2.5"]
+torch = ["torch>=2.5"]
 faiss = ["faiss-cpu>=1.8"]
 
 [project.scripts]
@@ -19,4 +22,4 @@ mp-hdc = "mp_hdc_inference.__main__:main"
 
 [tool.setuptools]
 packages = ["mp_hdc_inference"]
-py-modules = ["mp_hdc_model"]
+
