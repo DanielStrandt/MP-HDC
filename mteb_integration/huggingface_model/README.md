@@ -20,7 +20,7 @@ The native P1/P2 code contains 2,048 bits (256 bytes) per text. The MTEB adapter
 
 ## Use
 
-Install the published inference package and load this repository at a pinned revision with the MTEB model wrapper. The model repository contains the converted inference artifact and this card; it does not contain a training module.
+Install the published inference package and load this repository at a pinned revision with the MTEB model wrapper.
 
 ## Evaluation
 
@@ -29,4 +29,3 @@ The reported MTEB(eng, v2) evaluation used the standard MTEB evaluator and task 
 ## License
 
 The model artifact is licensed under CC BY-NC-ND 4.0. The inference package source has a separate license. Review the applicable terms before use.
-
