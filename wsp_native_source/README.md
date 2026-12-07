@@ -1,34 +1,28 @@
 # MP-HDC inference runtime
 
-This package provides inference support for MP-HDC, including the pinned P1/P2 adapter used by the MTEB implementation. It contains no training module. Model artifacts are downloaded separately and are not bundled into the wheel.
+`mp-hdc-inference` provides CPU inference for the public MP-HDC native artifact. It has no MTEB dependency or MTEB adapter. The MTEB wrapper lives in the MTEB repository; model weights are downloaded separately.
 
 ## Install
 
 ```bash
-pip install "mp-hdc-inference[torch]==0.2.0"
+pip install mp-hdc-inference==0.3.0
 ```
 
-The `torch` extra enables GPU inference. CPU inference uses NumPy and the Rust tokenizer package.
+The runtime requires NumPy, `tokenizers`, and `threadpoolctl`. It accepts the converted `.npz` artifact format only. Private or training `.pt` checkpoints are not supported by the inference wheel.
 
-## P1/P2 MTEB adapter
+## Encode text
 
 ```python
-from mp_hdc_inference.mteb_runtime import P1P2Encoder
+from mp_hdc_inference import HDCEncoder
 
-model = P1P2Encoder(
-    "nilmeruo/MP-HDC",
-    revision="5604c71bf79e6ba5eee951bb0b3f9f1c3e593356",
-    device="cuda",  # or "cpu" / "auto"
-)
-query_vectors = model.encode_queries(["How does monetary policy affect inflation?"])
-document_vectors = model.encode_corpus([{"title": "Monetary policy", "text": "Central banks manage inflation."}])
+encoder = HDCEncoder.load("mp_hdc_v45.npz", weights=(1, 2, 0, 0, 0))
+query_codes = encoder.encode_packed(["How do interest rates affect inflation?"], role="query")
+document_vectors = encoder.encode(["Central banks adjust interest rates."], role="document")
 ```
 
-The adapter computes and retains P1 and P2 only. The native packed representation is 2,048 bits (256 bytes) per text. For compatibility with MTEB's dense-vector interface, it returns 2,048 float32 coordinates whose cosine similarities preserve the P1/P2 weighted geometry.
-
-The adapter pins the model artifact by revision and SHA-256. You can pass `artifact_path` to load the same artifact from a local file. `batch_size` controls inference batches; MTEB may supply a batch size per call.
+The packed codes contain five planes. The selected P1/P2 profile has a 2,048-bit native representation (256 bytes per text). Dense vectors repeat active planes according to the selected weights so cosine similarity matches the weighted binary score. The MTEB wrapper may use a cosine-equivalent compact dense view while keeping the registered embedding dimension consistent with its output.
 
 ## License
 
-The inference source is licensed under PolyForm Noncommercial License 1.0.0. Model artifacts have their own license, CC BY-NC-ND 4.0, and are not included in this package. Review both licenses before use.
+The inference source is licensed under PolyForm Noncommercial License 1.0.0. Model artifacts have their own license, CC BY-NC-ND 4.0, and are not included in this package.
 

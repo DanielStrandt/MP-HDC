@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mp-hdc-inference"
-version = "0.2.0"
-description = "MP-HDC inference runtime and P1/P2 MTEB adapter"
+version = "0.3.0"
+description = "MP-HDC inference runtime for text embeddings and binary search"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24,<3", "tokenizers>=0.20,<1", "threadpoolctl>=3.1"]

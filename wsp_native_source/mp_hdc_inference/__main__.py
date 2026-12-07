@@ -20,18 +20,16 @@ def parse_weights(s):
 
 
 def main(argv=None):
-    p=argparse.ArgumentParser(description='MP-HDC V4.1--V4.4 inference and deployment tools')
-    p.add_argument('--threads',type=int,default=1,help='CLI CPU BLAS/FAISS/PyTorch thread count; default 1')
+    p=argparse.ArgumentParser(description='MP-HDC inference and deployment tools')
+    p.add_argument('--threads',type=int,default=1,help='CLI CPU BLAS/FAISS thread count; default 1')
     sub=p.add_subparsers(dest='cmd',required=True)
     def model_args(a):
-        a.add_argument('--model',required=True,help='Explicit original .pt or native .npz file')
-        a.add_argument('--tokenizer',help='Original tokenizer.json (PT only; default next to checkpoint)')
+        a.add_argument('--model',required=True,help='Explicit native .npz model file')
         a.add_argument('--weights',type=parse_weights,help='Five comma-separated integer weights, default 1,2,0,0,0 or saved profile')
     def output_args(a):
         a.add_argument('--output',required=True); a.add_argument('--overwrite',action='store_true')
     def backend_args(a): a.add_argument('--backend',choices=['auto','numpy','faiss'],default='auto')
     a=sub.add_parser('inspect',help='Model metadata and storage'); model_args(a)
-    a=sub.add_parser('convert',help='PT -> torch-free native NPZ'); model_args(a); output_args(a)
     a=sub.add_parser('encode',help='Encode texts; output NPZ with embeddings'); model_args(a); output_args(a)
     a.add_argument('--text',nargs='+',required=True); a.add_argument('--role',choices=['query','document','general'],default='general'); a.add_argument('--dense',action='store_true')
     a=sub.add_parser('compare',help='Compare one query to multiple texts'); model_args(a)
@@ -47,18 +45,12 @@ def main(argv=None):
     if hasattr(args,'output') and Path(args.model).resolve()==Path(args.output).resolve():
         p.error('Refusing to overwrite input model')
     from threadpoolctl import threadpool_limits
-    if Path(args.model).suffix.lower()=='.pt':
-        import torch
-        torch.set_num_threads(args.threads)
     if getattr(args,'backend',None)!='numpy':
         try: import faiss; faiss.omp_set_num_threads(args.threads)
         except ImportError: pass
     with threadpool_limits(limits=args.threads):
-        encoder=HDCEncoder.load(args.model,args.tokenizer,weights=args.weights)
+        encoder=HDCEncoder.load(args.model,weights=args.weights)
         if args.cmd=='inspect': print_json(encoder.info())
-        elif args.cmd=='convert':
-            if Path(args.model).resolve()==Path(args.output).resolve(): raise ValueError('Refusing to overwrite input model')
-            print(encoder.save_native(args.output,overwrite=args.overwrite)); print_json(encoder.info())
         elif args.cmd=='encode':
             arr=encoder.encode(args.text,role=args.role) if args.dense else encoder.encode_packed(args.text,role=args.role)
             meta={'model_fingerprint':encoder.fingerprint,'role':args.role,'weights':list(encoder.weights),'format':'weighted_float32' if args.dense else 'plane-major-little-endian-uint8'}
@@ -91,3 +83,4 @@ def main(argv=None):
 
 
 if __name__=='__main__': main()
+
