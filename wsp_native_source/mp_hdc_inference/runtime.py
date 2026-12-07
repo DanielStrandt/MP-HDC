@@ -242,36 +242,10 @@ class HDCEncoder:
         self.fingerprint=h.hexdigest()
 
     @classmethod
-    def from_pt(cls,checkpoint,tokenizer=None,*,weights=DEFAULT_WEIGHTS):
-        """Load trusted original weights. Requires torch only during this call."""
-        import torch
-        from mp_hdc_model import load_model, file_sha256, tokenize
-        path=Path(checkpoint); token_path=Path(tokenizer) if tokenizer else path.parent/'tokenizer.json'
-        if not token_path.is_file(): raise FileNotFoundError(f'Missing original tokenizer: {token_path}')
-        model,info=load_model(path,hash_file=True)
-        if info.tokenizer_sha256 and file_sha256(token_path)!=info.tokenizer_sha256: raise ValueError('Tokenizer hash mismatch')
-        native=NativeWeights.from_model(model)
-        enc=cls(native,token_path.read_text(encoding='utf-8'),info.query_len,info.passage_len,weights=weights,
-                metadata={'source':str(path.resolve()),'checkpoint_sha256':info.checkpoint_sha256,
-                          'tokenizer_sha256':file_sha256(token_path),'step':info.step,'training_version':info.training_version,
-                          'parameters':sum(p.numel() for p in model.parameters())})
-        probes=['','dog','wolf dog','dog wolf','How does monetary policy affect inflation?',
-                'Does this treatment improve patient outcomes?','a longer paragraph about scientific evidence '*40]
-        maxdiff=0.; maxerr=0.
-        with torch.inference_mode():
-            for length in sorted({enc.query_len,enc.passage_len}):
-                ids=tokenize(enc._tok,probes,length,'cpu'); ref=model(ids).numpy(); alt=native.logits(ids.numpy())
-                maxerr=max(maxerr,float(np.abs(ref-alt).max())); mismatch=float(np.mean((ref>=0)!=(alt>=0))); maxdiff=max(maxdiff,mismatch)
-                if not np.allclose(ref,alt,atol=1e-3,rtol=2e-3) or mismatch>.001:
-                    raise RuntimeError(f'Native/eager parity check failed: {mismatch:.4%} bit disagreement; max logit error {maxerr:.6g}')
-        enc.metadata.update(native_probe_bit_disagreement=maxdiff,native_probe_max_logit_error=maxerr)
-        return enc
-
-    @classmethod
     def load(cls,model,tokenizer=None,*,weights=None):
         path=Path(model)
-        if path.suffix.lower()=='.pt': return cls.from_pt(path,tokenizer,weights=DEFAULT_WEIGHTS if weights is None else weights)
-        if path.suffix.lower()!='.npz': raise ValueError('Specify explicit .pt or converted .npz model path')
+        if path.suffix.lower()!='.npz':
+            raise ValueError('Inference wheels load converted .npz artifacts only; .pt checkpoints are unsupported')
         if tokenizer is not None: raise ValueError('Converted artifact already includes its tokenizer')
         with np.load(path,allow_pickle=False) as data:
             meta=json.loads(str(data['metadata_json'].item())); token=str(data['tokenizer_json'].item())
@@ -333,4 +307,5 @@ class HDCEncoder:
                 'query_len':self.query_len,'passage_len':self.passage_len,'weights':list(self.weights),
                 'packed_bytes':self.cfg.code_bytes,'active_bytes':self.cfg.cells//8*sum(w>0 for w in self.weights),
                 'dense_dimensions':self.cfg.cells*sum(self.weights),'native_arrays_bytes':self.native.storage_bytes}
+
 

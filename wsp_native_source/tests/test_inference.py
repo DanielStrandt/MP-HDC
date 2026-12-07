@@ -62,7 +62,9 @@ class TestInference(unittest.TestCase):
         with torch.no_grad(): cls.model.head.bias.normal_(std=.05); cls.model.lex_head.bias.normal_(std=.05)
         cls.pt=cls.root/'checkpoint.pt'
         torch.save({'config':asdict(cls.cfg),'model':cls.model.state_dict(),'args':{'query_len':4,'passage_len':9},'step':460000,'training_version':41,'optimizer':{'state':{},'param_groups':[]}},cls.pt)
-        cls.encoder=HDCEncoder.load(cls.pt)
+        cls.encoder=HDCEncoder(
+            NativeWeights.from_model(cls.model), cls.tokenizer_json, 4, 9
+        )
         cls.texts=['dog wolf','wolf dog','bank inflation interest rates','science','', 'unseen','dog unseen wolf', 'dog wolf '*20]
 
     @classmethod
@@ -76,7 +78,6 @@ class TestInference(unittest.TestCase):
         self.assertEqual(info.step,460000); self.assertEqual((info.query_len,info.passage_len),(4,9))
         self.assertEqual(model.cfg,self.cfg)
         for n,t in model.state_dict().items(): torch.testing.assert_close(t,self.model.state_dict()[n],rtol=0,atol=0)
-        self.assertLessEqual(self.encoder.metadata['native_probe_bit_disagreement'],.001)
         self.assertNotEqual(self.encoder._rows(['dog '*30],4),self.encoder._rows(['dog '*30],9))
 
     def test_native_parity(self):
@@ -88,7 +89,7 @@ class TestInference(unittest.TestCase):
             np.testing.assert_array_equal(self.encoder.encode_packed(self.texts,role=role),pack_bits(expected))
             for text,code in zip(self.texts, self.encoder.encode_packed(self.texts,role=role)):
                 np.testing.assert_array_equal(self.encoder.encode_packed(text,role=role)[0],code)
-        self.assertEqual(self.encoder.encode_packed([]).shape,(0,20)); self.assertEqual(self.encoder.encode([]).shape,(0,64))
+        self.assertEqual(self.encoder.encode_packed([]).shape,(0,20)); self.assertEqual(self.encoder.encode([]).shape,(0,96))
         self.assertEqual(self.encoder.encode_packed({'title':'dog','text':'wolf'}).shape,(1,20))
         np.testing.assert_array_equal(self.encoder.encode_packed('dog unseen wolf'),self.encoder.encode_packed('dog wolf'))
 
@@ -97,7 +98,11 @@ class TestInference(unittest.TestCase):
         for fold in (False,True):
             out=self.root/f'export_{fold}'/'encoder.pt'
             save_encoder(model,out,info,self.token_path,fold=fold)
-            restored=HDCEncoder.load(out)
+            exported_model, exported_info=load_model(out)
+            restored=HDCEncoder(
+                NativeWeights.from_model(exported_model), self.tokenizer_json,
+                exported_info.query_len, exported_info.passage_len
+            )
             np.testing.assert_array_equal(restored.encode_packed(self.texts),self.encoder.encode_packed(self.texts))
             self.assertEqual(restored.cfg.anchor_mix,0 if fold else self.cfg.anchor_mix)
             with self.assertRaises(FileExistsError): save_encoder(model,out,info,self.token_path,fold=fold)
@@ -169,3 +174,4 @@ class TestInference(unittest.TestCase):
         print(f'Full-size synthetic native arrays: {native.storage_bytes:,} bytes')
 
 if __name__=='__main__': unittest.main()
+
